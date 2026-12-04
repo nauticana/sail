@@ -9,6 +9,15 @@
  },
  "migrations": [
   {
+   "version": "v1.2.13",
+   "title": "Partner staff, audit log and direct upload",
+   "tags": [
+    "additive"
+   ],
+   "summary": "sail-partner-staff manages a partner's members and roles over keel v1.3.21; sail-audit-log reads keel v1.3.20's change log. SignedUploadService PUTs to a keel v1.3.19 signed URL with progress.",
+   "body_markdown": "Requires keel v1.3.21 for the staff components and keel v1.3.20 for the audit log; nothing else needs a newer keel.\n\n### Additive\n\n- `<sail-partner-staff [roles]>`: members with their partner-scoped roles; grant, revoke, remove and invite, each gated by its `PARTNER_USER` action.\n- `<sail-staff-invite-accept [token] [invitation] (joined)>` for the page at keel's `StaffInvitation.AcceptURL`.\n- `PartnerStaffService`, `StaffMember`, `StaffRole`, and `RestURL.partner{Staff,GrantRole,RevokeRole,EndMembership,Invite,AcceptInvite}URL`.\n- `<sail-audit-log [pageSize] [showPartner]>`: `table_change_log` filtered by equality, with the changed columns before and after; `TableChangeLog`, `ChangedValue`.\n- `SignedUploadService.upload(target, file)`: PUT to a keel `storage.SignedUpload` with its headers, emitting `UploadProgress`; `SignedUpload`, `UploadProgress`.\n"
+  },
+  {
    "version": "v1.2.12",
    "title": "Approval inbox selection output",
    "tags": [

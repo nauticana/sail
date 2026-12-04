@@ -1,0 +1,57 @@
+<section class="audit-log" [attr.aria-busy]="loading()">
+  <form class="audit-log__filter" [formGroup]="filter" (ngSubmit)="search()">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Table</mat-label><input matInput formControlName="TableName"></mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Record</mat-label><input matInput formControlName="RecordKey"></mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Action</mat-label>
+      <mat-select formControlName="Action">
+        <mat-option value="">Any</mat-option>
+        @for (action of actions(); track action.code) { <mat-option [value]="action.code">{{ action.caption }}</mat-option> }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Actor id</mat-label><input matInput formControlName="CreatedBy" inputmode="numeric"></mat-form-field>
+    @if (showPartner()) {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Partner id</mat-label><input matInput formControlName="PartnerId" inputmode="numeric"></mat-form-field>
+    }
+    <button matButton="filled" type="submit" [disabled]="loading()">Search</button>
+  </form>
+  @if (errorMessage()) { <p class="audit-log__error" role="alert">{{ errorMessage() }}</p> }
+  <table class="audit-log__table">
+    <thead><tr><th scope="col">Time</th><th scope="col">Table</th><th scope="col">Record</th><th scope="col">Action</th><th scope="col">Actor</th><th scope="col"><span class="cdk-visually-hidden">Details</span></th></tr></thead>
+    <tbody>
+      @for (row of rows(); track row.Id) {
+        <tr>
+          <td>{{ row.CreatedAt | date: 'medium' }}</td>
+          <td>{{ row.TableName }}</td>
+          <td>{{ row.RecordKey }}</td>
+          <td>{{ actionCaption(row.Action) }}@if (row.ActionName) { ({{ row.ActionName }}) }</td>
+          <td>{{ row.CreatedBy }}</td>
+          <td>
+            <button matButton type="button" [attr.aria-expanded]="openId() === row.Id" [attr.aria-controls]="'audit-log-' + row.Id" (click)="toggle(row)">
+              {{ openId() === row.Id ? 'Hide' : 'Changes' }}
+            </button>
+          </td>
+        </tr>
+        @if (openId() === row.Id) {
+          <tr [id]="'audit-log-' + row.Id">
+            <td colspan="6">
+              <table class="audit-log__diff">
+                <thead><tr><th scope="col">Column</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+                <tbody>
+                  @for (change of changes(row); track change.column) {
+                    <tr><td>{{ change.column }}</td><td class="audit-log__before">{{ change.before }}</td><td class="audit-log__after">{{ change.after }}</td></tr>
+                  } @empty {
+                    <tr><td colspan="3">No column changed.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </td>
+          </tr>
+        }
+      } @empty {
+        <tr><td colspan="6">No changes.</td></tr>
+      }
+    </tbody>
+  </table>
+  <mat-paginator [length]="total()" [pageSize]="pageSize()" [pageIndex]="pageIndex()" [hidePageSize]="true" (page)="page($event)" aria-label="Change log pages"></mat-paginator>
+</section>

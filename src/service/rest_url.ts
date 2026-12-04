@@ -107,6 +107,13 @@ export const RestURL = {
   approvalPolicyPlatformURL:        '/api/v1/approval_policy/platform',
   approvalPolicySetPlatformURL:     '/api/v1/approval_policy/set_platform',
   approvalPolicyConfirmPlatformURL: '/api/v1/approval_policy/confirm_platform',
+  // keel MembershipHandler.
+  partnerStaffURL:         '/api/v1/partner_user/staff',
+  partnerGrantRoleURL:     '/api/v1/partner_user/grant_role',
+  partnerRevokeRoleURL:    '/api/v1/partner_user/revoke_role',
+  partnerEndMembershipURL: '/api/v1/partner_user/end',
+  partnerInviteURL:        '/api/v1/partner_user/invite',
+  partnerAcceptInviteURL:  '/api/v1/partner_user/accept_invite',
 };
 
 /** Call this at app startup to set the backend host URL */
