@@ -1,7 +1,13 @@
 import { DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, Observable, catchError, defer, repeat, tap, timer } from 'rxjs';
+import { EMPTY, Observable, Subscription, catchError, defer, repeat, tap, timer } from 'rxjs';
 import { errorDetail } from '../../util/errors';
+
+/** A running poll: `now()` requests at once and restarts the period; `stop()` ends it. */
+export interface PollHandle {
+  now(): void;
+  stop(): void;
+}
 
 /**
  * Base class for components that perform async operations and need to show
@@ -60,14 +66,16 @@ export abstract class BaseAsync {
    * Request `source` now and again `periodS()` seconds after each answer or failure, until
    * `while()` is false before the next request, the period is not positive, or the component is destroyed.
    * The period comes from backend metadata; a failure sets errorMessage and the next answer clears it.
+   * Call `now()` on the returned handle after an input change or action instead of starting a second poll.
    */
   protected poll<T>(
     source: () => Observable<T>,
     periodS: () => number,
     onValue: (value: T) => void,
     options: { while?: () => boolean; fallbackError?: string } = {},
-  ): void {
-    defer(source).pipe(
+  ): PollHandle {
+    let sub = Subscription.EMPTY;
+    const now = () => { sub.unsubscribe(); sub = defer(source).pipe(
       tap({ next: (value) => { this.errorMessage.set(''); onValue(value); } }),
       catchError((err) => { this.errorMessage.set(errorDetail(err, options.fallbackError ?? 'Refresh failed.')); return EMPTY; }),
       repeat({ delay: () => {
@@ -78,6 +86,8 @@ export abstract class BaseAsync {
         return EMPTY;
       } }),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe();
+    ).subscribe(); };
+    now();
+    return { now, stop: () => sub.unsubscribe() };
   }
 }

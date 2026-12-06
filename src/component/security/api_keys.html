@@ -61,7 +61,12 @@
               }
             </td>
             <td>{{ key.CreatedAt | date: 'short' }}</td>
-            <td>{{ key.ExpiresAt ? (key.ExpiresAt | date: 'short') : 'never' }}</td>
+            <td>{{ key.ExpiresAt ? (key.ExpiresAt | date: 'short') : 'never' }}
+              @switch (lapse().get(key.Id)) {
+                @case ('expired') { <strong class="api-keys__lapse">expired</strong> }
+                @case ('soon') { <strong class="api-keys__lapse">expires soon</strong> }
+              }
+            </td>
             <td>{{ key.LastUsedAt ? (key.LastUsedAt | date: 'short') : '' }}</td>
             <td>
               @if (restricting() === key.Id) {

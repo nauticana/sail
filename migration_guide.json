@@ -9,6 +9,15 @@
  },
  "migrations": [
   {
+   "version": "v1.2.15",
+   "title": "Restartable poll and API key expiry warning",
+   "tags": [
+    "additive"
+   ],
+   "summary": "`BaseAsync.poll` returns a `PollHandle` with `now()` and `stop()`; `<sail-api-keys>` warns before a key expires.",
+   "body_markdown": "`BaseAsync.poll` now returns `PollHandle`. Call `now()` to request at once and restart the period, for example when an input changes or after an action, instead of starting a second poll; call `stop()` to end it. Callers that ignore the return value are unaffected.\n\n`<sail-api-keys>` takes `[expiryWarningDays]` (default 14; zero turns it off) and marks an active key within that window \"expires soon\" and a lapsed one \"expired\", in a `strong.api-keys__lapse` the app may style."
+  },
+  {
    "version": "v1.2.14",
    "title": "Skills tab and polling",
    "tags": [

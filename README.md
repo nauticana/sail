@@ -467,7 +467,7 @@ The login flow redirects `twoFactorRequired` responses to `/login/2fa`. With `tw
 
 `SessionsComponent` (`<sail-sessions>`) lists the sessions with their `sign_in_method` captions, marks the current one, and signs out any other.
 
-`ApiKeysComponent` (`<sail-api-keys [scopes] [scopeDomains]>`) lists the partner's keys and uses the backend-provided `generate` and `restrict` table actions; controls appear only for granted actions. Offer scopes as `LabelOption[]` or as constant domains whose values the component loads, leaving out those the caller may not mint; with none, keel's `ScopePolicy` supplies them. A key may carry an expiry, shown in its own column. The role also needs generic `SELECT` and `DELETE` grants to list and revoke keys. `ConnectedAppsComponent` (`<sail-connected-apps>`) lists and disconnects OAuth clients through keel's `GrantHandler` routes (v1.2.112, `RestURL.oauthGrantsURL` and `oauthGrantRevokeURL`).
+`ApiKeysComponent` (`<sail-api-keys [scopes] [scopeDomains] [expiryWarningDays]>`) lists the partner's keys and uses the backend-provided `generate` and `restrict` table actions; controls appear only for granted actions. Offer scopes as `LabelOption[]` or as constant domains whose values the component loads, leaving out those the caller may not mint; with none, keel's `ScopePolicy` supplies them. A key may carry an expiry, shown in its own column; an active key within `[expiryWarningDays]` (default 14, zero turns it off) of it is marked "expires soon", a lapsed one "expired" (class `api-keys__lapse`). The Last used column is when the key last authenticated, such as an outside worker's last contact. The role also needs generic `SELECT` and `DELETE` grants to list and revoke keys. `ConnectedAppsComponent` (`<sail-connected-apps>`) lists and disconnects OAuth clients through keel's `GrantHandler` routes (v1.2.112, `RestURL.oauthGrantsURL` and `oauthGrantRevokeURL`).
 
 ### Cross-origin cookie requirement
 
@@ -628,7 +628,7 @@ Template:
 @if (successMessage()) { <div class="auth-success">{{ successMessage() }}</div> }
 ```
 
-`poll(source, periodS, onValue, { while?, fallbackError? })` refreshes a view: it requests `source()` now and again `periodS()` seconds after each answer or failure, stops when `while()` is false before the next request or the period (from backend metadata) is not positive, and is torn down with the component, a request in flight included. A failure sets `errorMessage()`; the next answer clears it.
+`poll(source, periodS, onValue, { while?, fallbackError? })` refreshes a view: it requests `source()` now and again `periodS()` seconds after each answer or failure, stops when `while()` is false before the next request or the period (from backend metadata) is not positive, and is torn down with the component, a request in flight included. A failure sets `errorMessage()`; the next answer clears it. It returns a `PollHandle`: `now()` requests at once and restarts the period (after an input change or an action), `stop()` ends the poll.
 
 ### Suggested styles for billing components
 

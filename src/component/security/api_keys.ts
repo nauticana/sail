@@ -18,7 +18,8 @@ import { Int64 } from '../../util/integer';
 /**
  * The partner's API keys: mint one with scopes, allowed networks and an optional expiry (the
  * plaintext shows once), restrict its networks later, or revoke it. The app offers scopes as options
- * or constant domains; keel's `ScopePolicy` decides and may supply them. Selector: <sail-api-keys>.
+ * or constant domains; keel's `ScopePolicy` decides and may supply them. An active key within
+ * `[expiryWarningDays]` of its expiry shows "expires soon", a lapsed one "expired". Selector: <sail-api-keys>.
  */
 @Component({
   selector: 'sail-api-keys',
@@ -38,6 +39,20 @@ export class ApiKeysComponent extends BaseAsync implements OnInit {
   readonly scopes = input<LabelOption[]>([]);
   /** Constant domains whose values are offered as scopes after `scopes`. */
   readonly scopeDomains = input<string[]>([]);
+  /** Days before `ExpiresAt` that an active key shows "expires soon"; zero turns the warning off. */
+  readonly expiryWarningDays = input(14);
+  /** Lapse state per key id, as of the last load. */
+  readonly lapse = computed(() => {
+    const now = Date.now(), warnMs = Math.max(0, this.expiryWarningDays()) * 86_400_000;
+    const states = new Map<Int64, 'expired' | 'soon'>();
+    for (const key of this.keys()) {
+      if (!key.ExpiresAt) continue;
+      const left = Date.parse(key.ExpiresAt) - now;
+      if (left <= 0) states.set(key.Id, 'expired');
+      else if (key.IsActive && left <= warnMs) states.set(key.Id, 'soon');
+    }
+    return states;
+  });
   private readonly domainScopes = signal<LabelOption[]>([]);
   readonly offered = computed(() => [...this.scopes(), ...this.domainScopes()]);
 
