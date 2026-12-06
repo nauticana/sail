@@ -1,6 +1,6 @@
 import { DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, catchError, defer, repeat, tap, timer } from 'rxjs';
 import { errorDetail } from '../../util/errors';
 
 /**
@@ -54,5 +54,30 @@ export abstract class BaseAsync {
         onError?.(err);
       },
     });
+  }
+
+  /**
+   * Request `source` now and again `periodS()` seconds after each answer or failure, until
+   * `while()` is false before the next request, the period is not positive, or the component is destroyed.
+   * The period comes from backend metadata; a failure sets errorMessage and the next answer clears it.
+   */
+  protected poll<T>(
+    source: () => Observable<T>,
+    periodS: () => number,
+    onValue: (value: T) => void,
+    options: { while?: () => boolean; fallbackError?: string } = {},
+  ): void {
+    defer(source).pipe(
+      tap({ next: (value) => { this.errorMessage.set(''); onValue(value); } }),
+      catchError((err) => { this.errorMessage.set(errorDetail(err, options.fallbackError ?? 'Refresh failed.')); return EMPTY; }),
+      repeat({ delay: () => {
+        if (options.while && !options.while()) return EMPTY;
+        const period = periodS();
+        if (period > 0 && Number.isFinite(period)) return timer(period * 1000);
+        this.errorMessage.set('The refresh period is not configured.');
+        return EMPTY;
+      } }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe();
   }
 }

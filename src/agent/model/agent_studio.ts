@@ -1,7 +1,8 @@
+import { PrincipalRef } from './decision';
 import { Int64 } from '../../util/integer';
 
 /**
- * Agent Studio wire types (Scout v1.2.20). Field names are the backend's JSON names; Go `int` and
+ * Agent Studio wire types (Scout v1.3.18). Field names are the backend's JSON names; Go `int` and
  * `int64` fields are `Int64` strings, floats such as the credit rates stay numbers.
  */
 
@@ -168,6 +169,9 @@ export interface AgentRelease {
   active: boolean;
   languages: string[];
   activation?: ReleaseActivation;
+  /** The tool and skill versions the release binds (Scout v1.3.18). */
+  tools?: ToolReference[];
+  skills?: SkillReference[];
 }
 
 /** A scheduled publish; state P pending, A activated, R refused, X cancelled. */
@@ -436,4 +440,110 @@ export interface TurnHoldResult {
   held: boolean;
   status: string;
   fence: Int64;
+}
+
+/** One tool version. */
+export interface ToolReference {
+  tool_id: string;
+  version: string;
+}
+
+/** One skill version. */
+export interface SkillReference {
+  skill_id: string;
+  version: string;
+}
+
+/**
+ * What a skill import registered, or would register on a dry run: `skills` the upload defines,
+ * `registered` those new to the tenant, and `<skill>/<path>` members against the source's last import.
+ * `pending` wrote nothing: the content waits for a second person's approval.
+ */
+export interface SkillImport {
+  source_id: string;
+  digest: string;
+  unchanged: boolean;
+  dry_run: boolean;
+  pending: boolean;
+  skills: SkillReference[];
+  registered: SkillReference[];
+  added: string[];
+  changed: string[];
+  removed: string[];
+}
+
+/** One hashed member of a skill version; `kind` is a `skill_file_kind` code. */
+export interface SkillFile {
+  path: string;
+  kind: string;
+  sha256: string;
+  size_bytes: Int64;
+  media_type: string;
+  signed: boolean;
+  path_keys?: string[];
+}
+
+/** The external source a platform catalog version was imported from; `kind` is a `skill_origin_kind` code. */
+export interface SkillOrigin {
+  kind: string;
+  locator: string;
+  revision?: string;
+  digest?: string;
+  license?: string;
+}
+
+/** One immutable skill version with its members; `origin` is the source of the catalog version it derives from. */
+export interface SkillVersion extends SkillReference {
+  display_name: string;
+  summary: string;
+  procedure: string;
+  tools: string[];
+  files: SkillFile[];
+  registered_at: string;
+  derived_from?: SkillReference;
+  origin?: SkillOrigin;
+}
+
+/** The fields and member paths that differ between two versions of one skill. */
+export interface SkillDiff {
+  skill_id: string;
+  from: string;
+  to: string;
+  fields: string[];
+  added: string[];
+  changed: string[];
+  removed: string[];
+}
+
+/** A release's runs settled in a window and those that loaded the skill. */
+export interface SkillLoadCount {
+  settled: Int64;
+  loaded: Int64;
+}
+
+/** A skill source and its last import; `readable` marks one the server reads itself and can import or check for drift. */
+export interface SkillSource {
+  source_id: string;
+  locator: string;
+  digest: string;
+  imported_at?: string;
+  readable: boolean;
+  skills: SkillReference[];
+}
+
+/**
+ * A held import of one exact source content; `status` is a `skill_import_review_status` code.
+ * Read alone while pending, it carries the import report and the versions approval registers.
+ */
+export interface SkillImportReview {
+  source_id: string;
+  digest: string;
+  locator: string;
+  status: string;
+  requested_by: PrincipalRef;
+  requested_at: string;
+  decided_by?: PrincipalRef;
+  decided_at?: string;
+  report?: SkillImport;
+  skills?: SkillVersion[];
 }

@@ -203,6 +203,9 @@
                 } @empty {
                   <p>Prompt sections are identical; the versions differ only in configuration.</p>
                 }
+                @for (b of df.bindings; track b.kind + '#' + b.id) {
+                  <p class="studio__diff-binding">{{ b.kind }} {{ b.id }}: {{ b.old_version || 'not bound' }} → {{ b.new_version || 'not bound' }}</p>
+                }
               </section>
             }
             <ul class="studio__releases">
@@ -265,6 +268,11 @@
                 <button matButton type="button" [disabled]="busy()" (click)="loadSafetyEvents()">Load more</button>
               }
             }
+          }
+          @case ('skills') {
+            <sail-skill-panel #skills [agentType]="d.agent_type" [agentName]="d.agent_name" [release]="activeRelease()" />
+            <sail-skill-source [canImport]="can('IMPORT', 'tenant', 'skills')" [canApprove]="can('APPROVE_IMPORT', 'tenant', 'skills')"
+              (imported)="skills.load()" />
           }
           @case ('governance') {
             @if (governance(); as g) {

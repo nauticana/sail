@@ -21,10 +21,12 @@ import {
 } from '../model/agent_studio';
 import { AgentStudioService } from '../service/agent_studio.service';
 import { parseJsonObject } from '../util/json_object';
-import { ReleaseSectionDiff, diffReleaseSections } from '../util/release_diff';
+import { ReleaseBindingDiff, ReleaseSectionDiff, diffReleaseBindings, diffReleaseSections } from '../util/release_diff';
 import { studioErrorMessage } from '../util/studio_errors';
 import { Int64, compareInt64 } from '../../util/integer';
 import { PromptLanguageEditorComponent, PromptResetTarget } from './prompt_language_editor';
+import { SkillPanelComponent } from './skill_panel';
+import { SkillSourceComponent } from './skill_source';
 import { StudioTabDirective } from './studio_tab';
 
 const CORE_TABS = [
@@ -36,12 +38,13 @@ const CORE_TABS = [
 ];
 const GUARDRAILS_TAB = { id: 'guardrails', label: 'Guardrails' };
 const GOVERNANCE_TAB = { id: 'governance', label: 'Governance' };
+const SKILLS_TAB = { id: 'skills', label: 'Skills' };
 const DISCARD: ConfirmOptions = { title: 'Discard unsaved changes?', action: 'Discard changes', destructive: true };
 
 /**
  * Embeddable Agent Studio over Scout's core `agents` feature: a grouped agent rail and tabs
- * for the draft, prompts, scoped settings, tests, and release history, Guardrails and Governance tabs
- * when the manifest lists those features, plus product tabs declared with `sailStudioTab`; a product
+ * for the draft, prompts, scoped settings, tests, and release history, Guardrails, Governance and Skills
+ * tabs when the manifest lists those features, plus product tabs declared with `sailStudioTab`; a product
  * tab replaces a core tab of the same id. A control shows only when the feature manifest lists its
  * action and the caller holds the grant; hiding is never the authorization, Scout decides.
  * Selector: <sail-studio-page>.
@@ -51,7 +54,7 @@ const DISCARD: ConfirmOptions = { title: 'Discard unsaved changes?', action: 'Di
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe, JsonPipe, NgTemplateOutlet, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule,
-    MatSlideToggleModule, CaptionPipe, PromptLanguageEditorComponent,
+    MatSlideToggleModule, CaptionPipe, PromptLanguageEditorComponent, SkillPanelComponent, SkillSourceComponent,
   ],
   templateUrl: './studio_page.html',
 })
@@ -80,7 +83,7 @@ export class StudioPageComponent implements OnInit {
   readonly safetyEvents = signal<SafetyEvent[]>([]);
   readonly safetyExhausted = signal(true);
   readonly governance = signal<AgentGovernance | null>(null);
-  readonly diff = signal<{ version: Int64; previous: Int64; rows: ReleaseSectionDiff[] } | null>(null);
+  readonly diff = signal<{ version: Int64; previous: Int64; rows: ReleaseSectionDiff[]; bindings: ReleaseBindingDiff[] } | null>(null);
   readonly testResult = signal<AgentTestResult | null>(null);
   readonly tab = signal('overview');
   readonly language = signal('');
@@ -96,11 +99,13 @@ export class StudioPageComponent implements OnInit {
   /** Core tabs, then product tabs; a product tab with a core tab's id takes its place. */
   readonly tabs = computed(() => [...new Map([
     ...CORE_TABS, ...(this.feature('guardrails') ? [GUARDRAILS_TAB] : []), ...(this.feature('governance') ? [GOVERNANCE_TAB] : []),
+    ...(this.can('VIEW', 'tenant', 'skills') ? [SKILLS_TAB] : []),
     ...this.productTabs().map((t) => ({ id: t.id(), label: t.label() })),
   ].map((t) => [t.id, t])).values()]);
   readonly productTab = computed(() => this.productTabs().find((t) => t.id() === this.tab()));
   /** The core panel to render; empty leaves it to the product tab. */
   readonly corePanel = computed(() => this.productTab() ? '' : this.tab());
+  readonly activeRelease = computed(() => this.releases().find((r) => r.active));
   readonly selected = computed(() => this.summaries().find((a) => a.agent_name === this.selectedName()));
   readonly dirty = computed(() => this.draft() !== null && JSON.stringify(this.draft()) !== this.baseline());
   readonly currentLanguage = computed<AgentLanguageDraft | undefined>(() => {
@@ -194,7 +199,7 @@ export class StudioPageComponent implements OnInit {
 
   private loadPanel(): void {
     const panel = this.corePanel();
-    if (panel === 'history') this.loadHistory();
+    if (panel === 'history' || panel === 'skills') this.loadHistory();
     if (panel === 'guardrails') this.loadGuardrails();
     if (panel === 'governance') this.call(this.studio.governance(this.selectedName()), (g) => this.governance.set(g), this.selectedName());
   }
@@ -425,7 +430,14 @@ export class StudioPageComponent implements OnInit {
     const previous = this.previousVersion(version);
     if (previous === null) return;
     this.act(forkJoin([this.studio.releaseSections(name, previous), this.studio.releaseSections(name, version)]),
-      ([prior, current]) => this.diff.set({ version, previous, rows: diffReleaseSections(prior, current) }), name);
+      ([prior, current]) => this.diff.set({
+        version, previous, rows: diffReleaseSections(prior, current),
+        bindings: diffReleaseBindings(this.release(previous), this.release(version)),
+      }), name);
+  }
+
+  private release(version: Int64): AgentRelease {
+    return this.releases().find((r) => r.version === version)!;
   }
 
   /** Runs a Studio call; a reply for an agent no longer selected is dropped. */

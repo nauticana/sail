@@ -1,0 +1,87 @@
+<section class="skill-source">
+  <h3>Sources</h3>
+  <table class="skill-source__sources">
+    <thead><tr><th>Source</th><th>Locator</th><th>Imported</th><th>Skills</th><th></th></tr></thead>
+    <tbody>
+      @for (s of sources(); track s.source_id) {
+        <tr>
+          <td>{{ s.source_id }}</td><td>{{ s.locator }}</td>
+          <td>{{ s.imported_at ? (s.imported_at | date: 'medium') : 'Never' }}</td>
+          <td>{{ s.skills.length }}</td>
+          <td>
+            @if (s.readable && canImport()) {
+              <button matButton type="button" [disabled]="loading()" (click)="checkSource(s.source_id)">Check for changes</button>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="5">No skill sources yet.</td></tr>
+      }
+    </tbody>
+  </table>
+
+  @if (canImport()) {
+    <h3>Upload a package</h3>
+    <mat-form-field>
+      <mat-label>Source id</mat-label>
+      <input matInput [value]="sourceId()" (input)="sourceId.set($any($event.target).value); checked.set(null)">
+    </mat-form-field>
+    <input type="file" accept=".zip,.md,.txt" aria-label="Skill package" (change)="pick($any($event.target).files?.[0] ?? null)">
+    <button matButton type="button" [disabled]="!file() || !sourceId().trim() || loading()" (click)="checkUpload()">Check</button>
+    @if (checked(); as c) {
+      <ng-container [ngTemplateOutlet]="report" [ngTemplateOutletContext]="{ $implicit: c.report }" />
+      @if (!c.report.unchanged) {
+        <button matButton="elevated" type="button" [disabled]="loading()" (click)="register()">Register</button>
+      }
+    }
+  }
+
+  @if (reviews(); as held) {
+    <h3>Import reviews</h3>
+    <table class="skill-source__reviews">
+      <thead><tr><th>Source</th><th>Status</th><th>Requested by</th><th>Requested</th><th></th></tr></thead>
+      <tbody>
+        @for (r of held; track r.source_id + '#' + r.digest) {
+          <tr>
+            <td>{{ r.source_id }}</td><td>{{ r.status | sailCaption:'skill_import_review_status' }}</td>
+            <td>{{ r.requested_by.label || r.requested_by.kind + ' ' + r.requested_by.id }}</td>
+            <td>{{ r.requested_at | date: 'medium' }}</td>
+            <td><button matButton type="button" [disabled]="loading()" (click)="openReview(r)">Open</button></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5">No held imports.</td></tr>
+        }
+      </tbody>
+    </table>
+    @if (review(); as r) {
+      <section class="skill-source__review" aria-label="Held import">
+        <p>{{ r.source_id }} · {{ r.locator }} · <code>{{ r.digest }}</code></p>
+        @if (r.report; as p) { <ng-container [ngTemplateOutlet]="report" [ngTemplateOutletContext]="{ $implicit: p }" /> }
+        @for (v of r.skills ?? []; track v.skill_id) {
+          <h4>{{ v.skill_id }} {{ v.version }}</h4>
+          <pre class="skill-source__procedure">{{ v.procedure }}</pre>
+        }
+        @if (r.report && canApprove()) {
+          <button matButton="elevated" type="button" [disabled]="loading()" (click)="decide(r, true)">Approve</button>
+          <button matButton type="button" [disabled]="loading()" (click)="decide(r, false)">Reject</button>
+        }
+      </section>
+    }
+  }
+
+  @if (successMessage()) { <p role="status">{{ successMessage() }}</p> }
+  @if (errorMessage()) { <p role="alert">{{ errorMessage() }}</p> }
+</section>
+
+<ng-template #report let-p>
+  @if (p.unchanged) {
+    <p role="status">The source is unchanged since its last import.</p>
+  } @else {
+    <dl class="skill-source__report">
+      <dt>New versions</dt><dd>{{ p.registered.length }}</dd>
+      <dt>Added</dt><dd>{{ p.added.join(', ') || 'None' }}</dd>
+      <dt>Changed</dt><dd>{{ p.changed.join(', ') || 'None' }}</dd>
+      <dt>Removed</dt><dd>{{ p.removed.join(', ') || 'None' }}</dd>
+    </dl>
+  }
+</ng-template>

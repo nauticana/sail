@@ -1,0 +1,87 @@
+<section class="skill-panel">
+  <table class="skill-panel__skills">
+    <thead><tr><th>Skill</th><th>Summary</th><th>Version</th></tr></thead>
+    <tbody>
+      @for (s of skills(); track s.skill_id) {
+        <tr>
+          <td><button matButton type="button" [disabled]="loading()" (click)="open(s.skill_id)">{{ s.skill_id }}</button></td>
+          <td>{{ s.summary }}</td>
+          <td>
+            {{ s.version }}
+            @if (boundVersion(s); as bound) { <span class="skill-panel__bound">release v{{ release()?.version }} binds {{ bound }}</span> }
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="3">This agent type offers no skills.</td></tr>
+      }
+    </tbody>
+  </table>
+
+  @if (versions().length) {
+    <mat-form-field>
+      <mat-label>Version</mat-label>
+      <mat-select [value]="selected()" (selectionChange)="selected.set($event.value)">
+        @for (v of versions(); track v.version) { <mat-option [value]="v.version">{{ v.version }}</mat-option> }
+      </mat-select>
+    </mat-form-field>
+    @if (loads(); as l) {
+      <p class="skill-panel__loads">Loaded in {{ l.loaded }} of {{ l.settled }} runs of release v{{ release()?.version }}.</p>
+    }
+    @if (version(); as v) {
+      <h3>{{ v.display_name }}</h3>
+      <p>{{ v.summary }}</p>
+      <p>Registered {{ v.registered_at | date: 'medium' }}</p>
+      @if (v.tools.length) { <p>Tools: {{ v.tools.join(', ') }}</p> }
+      @if (v.origin; as o) {
+        <dl class="skill-panel__origin">
+          <dt>Origin</dt><dd>{{ o.kind | sailCaption:'skill_origin_kind' }} {{ o.locator }}</dd>
+          @if (v.derived_from; as c) { <dt>Catalog version</dt><dd>{{ c.skill_id }} {{ c.version }}</dd> }
+          @if (o.revision) { <dt>Revision</dt><dd>{{ o.revision }}</dd> }
+          @if (o.digest) { <dt>Digest</dt><dd><code>{{ o.digest }}</code></dd> }
+          @if (o.license) { <dt>Licence</dt><dd>{{ o.license }}</dd> }
+        </dl>
+      }
+      <pre class="skill-panel__procedure">{{ v.procedure }}</pre>
+      <table class="skill-panel__files">
+        <thead><tr><th>Path</th><th>Kind</th><th>Size</th><th>SHA-256</th><th>Signed</th></tr></thead>
+        <tbody>
+          @for (f of v.files; track f.path) {
+            <tr>
+              <td>{{ f.path }}</td><td>{{ f.kind | sailCaption:'skill_file_kind' }}</td><td>{{ f.size_bytes }}</td>
+              <td><code>{{ f.sha256 }}</code></td><td>{{ f.signed ? 'Yes' : 'No' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @if (versions().length > 1) {
+      <div class="skill-panel__compare">
+        <mat-form-field>
+          <mat-label>From</mat-label>
+          <mat-select [value]="from()" (selectionChange)="from.set($event.value)">
+            @for (v of versions(); track v.version) { <mat-option [value]="v.version">{{ v.version }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>To</mat-label>
+          <mat-select [value]="to()" (selectionChange)="to.set($event.value)">
+            @for (v of versions(); track v.version) { <mat-option [value]="v.version">{{ v.version }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+        <button matButton type="button" [disabled]="!from() || !to() || from() === to() || loading()" (click)="compare()">Compare</button>
+      </div>
+      @if (diff(); as d) {
+        <dl class="skill-panel__diff">
+          <dt>Versions</dt><dd>{{ d.from }} → {{ d.to }}</dd>
+          <dt>Fields</dt><dd>{{ d.fields.join(', ') || 'None' }}</dd>
+          <dt>Added</dt><dd>{{ d.added.join(', ') || 'None' }}</dd>
+          <dt>Changed</dt><dd>{{ d.changed.join(', ') || 'None' }}</dd>
+          <dt>Removed</dt><dd>{{ d.removed.join(', ') || 'None' }}</dd>
+        </dl>
+      }
+    }
+  }
+
+  @if (errorMessage()) { <p role="alert">{{ errorMessage() }}</p> }
+</section>

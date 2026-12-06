@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { CaptionPipe } from '../../service/caption_pipe';
-import { AgentReleaseSection } from '../model/agent_studio';
+import { AgentReleaseSection, SkillReference, ToolReference } from '../model/agent_studio';
 
 interface ReleaseLanguageGroup {
   language_code: string;
@@ -9,7 +9,8 @@ interface ReleaseLanguageGroup {
 }
 
 /**
- * Frozen prompt sections of one release, each beside the layer that decided it. Read-only:
+ * Frozen prompt sections of one release, each beside the layer that decided it, then the tool
+ * and skill versions it binds. Read-only:
  * provenance never changes after publication. Selector: <sail-release-sections>.
  */
 @Component({
@@ -20,6 +21,9 @@ interface ReleaseLanguageGroup {
 })
 export class ReleaseSectionsComponent {
   readonly sections = input.required<AgentReleaseSection[]>();
+  /** The versions the release binds (`AgentRelease.tools`, `.skills`). */
+  readonly tools = input<ToolReference[]>([]);
+  readonly skills = input<SkillReference[]>([]);
 
   protected readonly languages = computed<ReleaseLanguageGroup[]>(() => {
     const groups = new Map<string, AgentReleaseSection[]>();

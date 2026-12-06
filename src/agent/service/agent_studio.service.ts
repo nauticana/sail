@@ -26,6 +26,12 @@ import {
   AgentTestResult,
   LiveTurn,
   SafetyEvent,
+  SkillDiff,
+  SkillImport,
+  SkillImportReview,
+  SkillLoadCount,
+  SkillSource,
+  SkillVersion,
   StudioFeature,
   StudioModel,
   TurnHoldResult,
@@ -171,6 +177,58 @@ export class AgentStudioService extends BaseRestService {
   /** 409 for a stale fence, an open call outcome, or an earlier live turn of the conversation. */
   takeOverTurn(agentName: string, requestId: string, fence: Int64): Observable<LiveTurn> {
     return this.http.post<LiveTurn>(this.studioUrl('turn/takeover'), { agent_name: agentName, request_id: requestId, fence });
+  }
+
+  /** Scout's optional `skills` feature: imports a `.zip` package or one `SKILL.md`; a dry run writes nothing. */
+  importSkills(sourceId: string, file: File, dryRun: boolean): Observable<SkillImport> {
+    const type = file.name.toLowerCase().endsWith('.zip') ? 'application/zip' : 'text/markdown';
+    return this.http.post<SkillImport>(this.studioUrl('skills/import'), file, {
+      params: { source_id: sourceId, dry_run: String(dryRun) }, headers: { 'Content-Type': type },
+    });
+  }
+
+  /** A skill's newest hundred versions, newest first. */
+  skillVersions(skillId: string): Observable<SkillVersion[]> {
+    return this.http.get<SkillVersion[]>(this.studioUrl('skills/versions'), { params: { skill_id: skillId } });
+  }
+
+  skillDiff(skillId: string, from: string, to: string): Observable<SkillDiff> {
+    return this.http.get<SkillDiff>(this.studioUrl('skills/diff'), { params: { skill_id: skillId, from, to } });
+  }
+
+  /** The skill versions an agent type offers. */
+  typeSkills(agentType: string): Observable<SkillVersion[]> {
+    return this.http.get<SkillVersion[]>(this.studioUrl('skills'), { params: { agent_type: agentType } });
+  }
+
+  /** Runs of release `version` settled in `[from, to)` (RFC 3339) and those that loaded the skill. */
+  skillLoads(agentName: string, version: Int64, skillId: string, from: string, to: string): Observable<SkillLoadCount> {
+    return this.http.get<SkillLoadCount>(this.studioUrl('skills/loads'), {
+      params: { agent_name: agentName, version, skill_id: skillId, from, to },
+    });
+  }
+
+  skillSources(): Observable<SkillSource[]> {
+    return this.http.get<SkillSource[]>(this.studioUrl('skills/sources'));
+  }
+
+  /** Imports a source the server reads itself; a dry run is its drift check. */
+  importSkillSource(sourceId: string, dryRun: boolean): Observable<SkillImport> {
+    return this.http.post<SkillImport>(this.studioUrl('skills/sources/import'), { source_id: sourceId, dry_run: dryRun });
+  }
+
+  /** Held imports, newest first; 404 where the product mounts no import reviews. */
+  skillReviews(): Observable<SkillImportReview[]> {
+    return this.http.get<SkillImportReview[]>(this.studioUrl('skills/reviews'));
+  }
+
+  skillReview(sourceId: string, digest: string): Observable<SkillImportReview> {
+    return this.http.get<SkillImportReview>(this.studioUrl('skills/review'), { params: { source_id: sourceId, digest } });
+  }
+
+  /** 403 for the requester; 409 when already decided or the held files no longer match. */
+  decideSkillImport(sourceId: string, digest: string, approve: boolean): Observable<SkillImportReview> {
+    return this.http.post<SkillImportReview>(this.studioUrl('skills/reviews/decide'), { source_id: sourceId, digest, approve });
   }
 
   private studioUrl(route: string): string {

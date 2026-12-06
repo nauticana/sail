@@ -27,3 +27,11 @@
     }
   </section>
 }
+@if (tools().length || skills().length) {
+  <section class="release-bindings" aria-label="Bound versions">
+    <dl>
+      @for (tool of tools(); track tool.tool_id) { <dt>Tool {{ tool.tool_id }}</dt><dd>{{ tool.version }}</dd> }
+      @for (skill of skills(); track skill.skill_id) { <dt>Skill {{ skill.skill_id }}</dt><dd>{{ skill.version }}</dd> }
+    </dl>
+  </section>
+}

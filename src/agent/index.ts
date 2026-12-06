@@ -18,6 +18,8 @@ export * from './component/release_sections';
 export * from './component/turn_event_list';
 export * from './component/turn_stream_view';
 export * from './component/decision_timeline';
+export * from './component/skill_panel';
+export * from './component/skill_source';
 export * from './component/studio_tab';
 export * from './component/studio_page';
 export * from './component/approval_inbox';

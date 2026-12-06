@@ -9,6 +9,15 @@
  },
  "migrations": [
   {
+   "version": "v1.2.14",
+   "title": "Skills tab and polling",
+   "tags": [
+    "additive"
+   ],
+   "summary": "sail-studio-page gains a Skills tab over Scout v1.3.18's skills feature; BaseAsync.poll refreshes a view on a backend-given period.",
+   "body_markdown": "Requires Scout v1.3.18 for the Skills tab; nothing else needs a newer Scout.\n\n### Additive\n\n- `sail-studio-page` shows a Skills tab when the manifest lists `skills` and the caller holds `AGENT_SKILL` `VIEW`.\n- `<sail-skill-panel [agentType] [agentName] [release]>`: the skills an agent type offers, a skill's versions with procedure, hashed files, registration time and origin, a diff of two versions, and the release's runs that loaded it.\n- `<sail-skill-source [canImport] [canApprove] (imported)>`: skill sources, the drift check and import of a server-read source, a package upload checked by a dry run, and the optional two-person import review.\n- `AgentStudioService.typeSkills`, `skillVersions`, `skillDiff`, `skillLoads`, `skillSources`, `importSkills`, `importSkillSource`, `skillReviews`, `skillReview`, `decideSkillImport`, with their models.\n- `AgentRelease.tools` and `.skills`; `diffReleaseBindings(prior, current)`, shown in the History diff; `sail-release-sections` `[tools]` and `[skills]`.\n- `BaseAsync.poll(source, periodS, onValue, { while?, fallbackError? })`: requests again `periodS()` seconds after each answer or failure, stops when `while()` is false or the period is not positive, and is torn down with the component.\n"
+  },
+  {
    "version": "v1.2.13",
    "title": "Partner staff, audit log and direct upload",
    "tags": [
