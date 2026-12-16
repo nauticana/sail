@@ -34,6 +34,7 @@
       <mat-form-field appearance="outline">
         <mat-label>Reason (optional)</mat-label>
         <textarea matInput rows="3" formControlName="reason"></textarea>
+        <mat-error sailFieldError></mat-error>
       </mat-form-field>
 
       <button matButton="elevated" class="warn" type="submit" [disabled]="!canSubmit()">

@@ -6,7 +6,7 @@
   } @else {
     <div class="document-upload__preview">
       @if (imageUrl(); as src) {
-        <img [src]="src" [alt]="file()!.name" class="document-upload__image">
+        <img [src]="src" [alt]="file()!.name" class="document-upload__image" (error)="rejectImage()">
       } @else if (pdfUrl(); as src) {
         <a [href]="src" target="_blank" rel="noopener" class="document-upload__pdf">Open preview</a>
       }

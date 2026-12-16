@@ -40,6 +40,8 @@ export class DocumentUploadComponent {
   /** Client-side size cap; 0 leaves the limit to keel's document type. */
   readonly maxBytes = input(0);
   readonly label = input('Choose file');
+  /** Shown when the browser cannot display the chosen image. */
+  readonly unreadableLabel = input('That photo could not be read. Please choose another.');
   readonly canUpload = input(true);
 
   readonly uploaded = output<PartnerDocument>();
@@ -75,6 +77,13 @@ export class DocumentUploadComponent {
     }
     this.file.set(file);
     this.objectUrl.set(URL.createObjectURL(file));
+  }
+
+  /** Drops an image the browser cannot display; an upload already started is left to the server. */
+  protected rejectImage(): void {
+    if (this.uploading()) return;
+    this.clear();
+    this.errorMessage.set(this.unreadableLabel());
   }
 
   upload(): void {

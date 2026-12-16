@@ -16,16 +16,18 @@
       <input matInput formControlName="locale" placeholder="en">
       <mat-error sailFieldError></mat-error>
     </mat-form-field>
-    <button matButton="elevated" class="primary" type="submit" [disabled]="loading()">Save</button>
+    <button matButton="elevated" class="primary" type="submit" [disabled]="loading() || !loaded()">Save</button>
   </form>
   @if (profileMsg()) { <div class="auth-success" role="status">{{ profileMsg() }}</div> }
   @if (profileErr()) { <div class="auth-error" role="alert">{{ profileErr() }}</div> }
+  @if (profileErr() && !loaded()) { <button matButton type="button" (click)="load()">Try again</button> }
 </section>
 
 <section #emailSection class="account-section">
   <h3>Email</h3>
+  @if (emailMsg()) { <div class="auth-success" role="status">{{ emailMsg() }}</div> }
   @if (emailPhase() === 'idle') {
-    <p>{{ email() || 'Not set' }}</p>
+    <p>{{ email() || (loaded() ? 'Not set' : '') }}</p>
     <button matButton (click)="startEmailChange()">Change email</button>
   } @else if (emailPhase() === 'enter') {
     <mat-form-field appearance="outline">
@@ -36,7 +38,6 @@
     <button matButton="elevated" class="primary" (click)="sendEmailCode()" [disabled]="loading()">Send code</button>
     <button matButton (click)="cancelEmailChange()">Cancel</button>
   } @else {
-    @if (emailMsg()) { <p>{{ emailMsg() }}</p> }
     <mat-form-field appearance="outline">
       <mat-label>Confirmation code</mat-label>
       <input matInput [formControl]="emailCode" inputmode="numeric" required>
@@ -50,10 +51,11 @@
 
 <section #phoneSection class="account-section">
   <h3>Phone</h3>
+  @if (phoneMsg()) { <div class="auth-success" role="status">{{ phoneMsg() }}</div> }
   @if (!phoneChangeEnabled()) {
-    <p>{{ phone() || 'Not set' }}</p>
+    <p>{{ phone() || (loaded() ? 'Not set' : '') }}</p>
   } @else if (phonePhase() === 'idle') {
-    <p>{{ phone() || 'Not set' }}</p>
+    <p>{{ phone() || (loaded() ? 'Not set' : '') }}</p>
     <button matButton (click)="startPhoneChange()">Change phone</button>
   } @else if (phonePhase() === 'enter') {
     <mat-form-field appearance="outline">
@@ -64,7 +66,6 @@
     <button matButton="elevated" class="primary" (click)="sendPhoneCode()" [disabled]="loading()">Send code</button>
     <button matButton (click)="cancelPhoneChange()">Cancel</button>
   } @else {
-    @if (phoneMsg()) { <p>{{ phoneMsg() }}</p> }
     <mat-form-field appearance="outline">
       <mat-label>Confirmation code</mat-label>
       <input matInput [formControl]="phoneCode" inputmode="numeric" required>

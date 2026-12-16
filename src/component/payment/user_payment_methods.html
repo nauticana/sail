@@ -19,7 +19,7 @@
         <div class="user-payment-methods__row">
           <div class="user-payment-methods__info">
             <mat-icon>{{ iconFor(m) }}</mat-icon>
-            <span class="user-payment-methods__brand">{{ m.Brand || m.MethodType }}</span>
+            <span class="user-payment-methods__brand">{{ nameOf(m) }}</span>
             @if (m.LastFour) {
               <span class="user-payment-methods__last4">•••• {{ m.LastFour }}</span>
             }

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { firstValueFrom, from, timeout } from 'rxjs';
 import { SAIL_GUI_CONFIG } from '../../config';
 import { HumanVerifierProvider } from '../../model/auth';
 import { loadScript } from '../../service/script_loader';
@@ -25,7 +26,8 @@ const PROVIDERS: Record<HumanVerifierProvider, { src: string; global: string; re
  * provider token keel's register sends take as `challengeToken`; reCAPTCHA v3
  * renders nothing and scores at `fetchToken()`. Without a site key nothing
  * renders and nothing is emitted; `failed` reports a provider that could not
- * load, after which `awaitsToken` is false and `fetchToken()` retries the load.
+ * load or has not loaded within `tokenTimeoutMs`, after which `awaitsToken` is
+ * false; `fetchToken()` retries a failed load, and a late widget still renders.
  * The host styles the container and, because a token is accepted once, calls
  * `reset()` after a refused submit.
  */
@@ -39,16 +41,19 @@ export class HumanChallengeComponent {
   private readonly widget = viewChild.required<ElementRef<HTMLElement>>('widget');
   private readonly scored = this.config?.provider === 'recaptcha_v3';
   private loading?: Promise<ChallengeApi>;
+  private overdue?: ReturnType<typeof setTimeout>;
   private readonly loadFailed = signal(false);
   private api?: ChallengeApi;
   private widgetId?: string | number;
   private current = '';
 
-  /** True while a widget must be passed before submit; false for v3 and after a failed load. */
+  /** Milliseconds the provider has to load and `fetchToken()` to answer. */
+  readonly tokenTimeoutMs = input(15_000);
+  /** True while a widget must be passed before submit; false for v3 and after a failed or overdue load. */
   readonly awaitsToken = computed(() => !!this.config?.siteKey && !this.scored && !this.loadFailed());
   /** The provider token, or '' once it expired, failed or was reset. */
   readonly token = output<string>();
-  /** The script or widget could not load; the next `fetchToken()` retries. */
+  /** The script or widget could not load, or is overdue; the next `fetchToken()` retries a failed load. */
   readonly failed = output<void>();
 
   constructor() {
@@ -56,12 +61,20 @@ export class HumanChallengeComponent {
       if (!this.config?.siteKey) return;
       this.load().catch(() => {});
     });
-    inject(DestroyRef).onDestroy(() => { if (this.widgetId !== undefined) this.api?.remove?.(this.widgetId); });
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.overdue);
+      if (this.widgetId !== undefined) this.api?.remove?.(this.widgetId);
+    });
   }
 
-  /** The token to send: the widget's current token, or a fresh v3 token for the configured action. Rejects when the provider cannot load. */
-  async fetchToken(): Promise<string> {
+  /** The token to send: the widget's current token, or a fresh v3 token for the configured action. Rejects when the provider cannot load or is overdue, and with rxjs `TimeoutError` after `tokenTimeoutMs`. */
+  fetchToken(): Promise<string> {
+    return firstValueFrom(from(this.requestToken()).pipe(timeout(this.tokenTimeoutMs())));
+  }
+
+  private async requestToken(): Promise<string> {
     if (!this.config?.siteKey) return '';
+    if (this.loading && this.loadFailed()) throw new Error('The human check has not loaded.');
     const api = await this.load();
     return this.scored ? api.execute(this.config!.siteKey, { action: this.config!.action ?? 'signup' }) : this.current;
   }
@@ -69,14 +82,23 @@ export class HumanChallengeComponent {
   private load(): Promise<ChallengeApi> {
     if (!this.loading) {
       this.loadFailed.set(false);
-      this.loading = this.mount(this.config!.provider, this.config!.siteKey).catch((error) => {
+      this.overdue = setTimeout(() => this.fail(), this.tokenTimeoutMs());
+      this.loading = this.mount(this.config!.provider, this.config!.siteKey).then((api) => {
+        this.loadFailed.set(false);
+        return api;
+      }, (error) => {
         this.loading = undefined;
-        this.loadFailed.set(true);
-        this.failed.emit();
+        this.fail();
         throw error;
-      });
+      }).finally(() => clearTimeout(this.overdue));
     }
     return this.loading;
+  }
+
+  private fail() {
+    if (this.loadFailed()) return;
+    this.loadFailed.set(true);
+    this.failed.emit();
   }
 
   reset() {

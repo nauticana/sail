@@ -17,7 +17,7 @@ A shared Angular component library for building CRUD-based admin frontends. Prov
 | **Navigation** | `Navigation` (sidenav + toolbar with menu, responsive) |
 | **Login** | `LoginComponent`, `RegisterComponent`, `ChpassComponent`, `ConfirmRegisterComponent`, `ConfirmChpassComponent` |
 | **Security** | `TwoFactorSetupComponent`, `TwoFactorVerifyComponent`, `TrustedDevicesComponent`, `SessionsComponent`, `ApiKeysComponent`, `ConnectedAppsComponent`, `AccountDeletionComponent` |
-| **Account** | `MyAccountComponent` (self-service hub), `ProfileEditorComponent` (name/locale immediate; email/phone verify-before-apply) |
+| **Account** | `MyAccountComponent` (self-service hub), `ProfileEditorComponent` (name/locale immediate; email/phone verify-before-apply; a failed load offers "Try again", and Save waits for the profile) |
 | **Auth** | `ConsentGateComponent`, `OtpInputComponent`, `HumanChallengeComponent`, `SocialLoginComponent`, `SsoLoginComponent`, `SsoReturnComponent` |
 | **Billing** | `PlanSelectorComponent`, `PriceSelectorComponent`, `CheckoutButtonComponent`, `PaymentMethodsComponent`, `PortalButtonComponent`, `UsageMeterComponent`, `StatusChipComponent`, `TrialBannerComponent`, `ScheduledChangeBannerComponent`, `SeatSelectorComponent`, `DunningBannerComponent` |
 | **Dashboard** | `DashboardShellComponent`, `DataCardComponent`, `StatTileComponent`, `LockedOverlayComponent`, `ActionCenterComponent`, `EntitySelectorComponent`, `VerificationFlowComponent` |
@@ -1098,7 +1098,7 @@ keel refuses a register send (`/public/otp/send` with `purpose: 'register'` and 
 { humanVerifier: { provider: 'turnstile', siteKey: environment.turnstileSiteKey } }  // 'turnstile' | 'hcaptcha' | 'recaptcha' | 'recaptcha_v3'
 ```
 
-`<sail-human-challenge (token)>` loads the provider script through `loadScript()`, renders the widget into its unstyled container and emits the token; it emits `''` when the widget expires or fails, emits `(failed)` when the provider script cannot load, and renders nothing without a site key. `fetchToken()` resolves the token to send, retrying a failed load and rejecting when the provider still cannot load; `awaitsToken()` is true while a widget still has to be passed and false after a failed load so the user can submit. `RegisterComponent` mounts it, keeps Create Account disabled while `awaitsToken()` and no token has arrived, and fetches the token at submit. An OTP register form does the same: send the token as `OtpRequest.challengeToken`, and because a provider token is accepted once, call `reset()` on the component after any refused send (403 missing or failed check, 429 send caps, 503 verifier down) before the user retries.
+`<sail-human-challenge (token)>` loads the provider script through `loadScript()`, renders the widget into its unstyled container and emits the token; it emits `''` when the widget expires or fails, emits `(failed)` when the provider script cannot load or has not loaded within `[tokenTimeoutMs]` (default 15000), and renders nothing without a site key. `fetchToken()` resolves the token to send, retrying a failed load and rejecting when the provider still cannot load, is overdue or, with rxjs `TimeoutError`, does not answer within `[tokenTimeoutMs]`; `awaitsToken()` is true while a widget still has to be passed and false after a failed or overdue load so the user can submit, and true again if an overdue widget arrives. `RegisterComponent` mounts it, keeps Create Account disabled while `awaitsToken()` and no token has arrived, and fetches the token at submit. An OTP register form does the same: send the token as `OtpRequest.challengeToken`, and because a provider token is accepted once, call `reset()` on the component after any refused send (403 missing or failed check, 429 send caps, 503 verifier down) before the user retries.
 
 `recaptcha_v3` renders no widget: `fetchToken()` executes a fresh token for `humanVerifier.action` (default `signup`, the value keel's `human_verifier_action` expects), which lives two minutes and is accepted once, so call it at submit. Google shows its badge; a host that hides it must show Google's reCAPTCHA notice instead.
 
@@ -1326,7 +1326,8 @@ indeterminate; `provideHttpClient(withXhr(), ...)` makes it show percent.
 </sail-document-upload>
 ```
 
-Images preview inline, PDFs open in a new tab. `(failed)` hands over the raw error;
+Images preview inline, PDFs open in a new tab. An image the browser cannot display is
+dropped with `[unreadableLabel]`. `(failed)` hands over the raw error;
 branch on `errorCode(err)` for keel's `document_*` codes. Status captions come from
 the `partner_document_status` domain through `LabelService`.
 
@@ -1593,7 +1594,7 @@ auth.deleteAccount(reauth, 'Closing my account.').subscribe();
 <sail-account-deletion [confirmationText]="'DELETE'" reauthMethod="code"></sail-account-deletion>
 ```
 
-Typed-confirmation UX: the destructive button is disabled until the user types the exact `confirmationText` (default `DELETE`) **and** re-authenticates. `reauthMethod` (`password` default, or `code`) picks the initial method; the user can switch, and the code path sends, resends and submits a `reauthCode`. Optional reason textarea is forwarded to the backend. On success, local session is cleared and the router navigates to `config.accountDeletedRoute` (default `/login/local`). `cancelRoute` sets the Cancel link (default `/dashboard`; `null` hides it).
+Typed-confirmation UX: the destructive button is disabled until the user types the exact `confirmationText` (default `DELETE`) **and** re-authenticates. `reauthMethod` (`password` default, or `code`) picks the initial method; the user can switch, and the code path sends, resends and submits a `reauthCode`. The optional reason, at most 80 Unicode code points (keel's limit), is forwarded to the backend. On success, local session is cleared and the router navigates to `config.accountDeletedRoute` (default `/login/local`). `cancelRoute` sets the Cancel link (default `/dashboard`; `null` hides it).
 
 ### Logout everywhere
 
@@ -1851,6 +1852,8 @@ For apps that operate on a single keel partner, the reuse picker stays empty and
     (removed)="onRemoved($event)">
 </sail-user-payment-methods>
 ```
+
+Removing asks first, because the server detaches the method at the provider: `[confirmRemoveTitle]` and `[confirmRemoveAction]` set the copy, and `[confirmRemove]="false"` removes at once. Card brand codes show as names (`amex` as "American Express"); `[brandNames]` adds or overrides names by code.
 
 `(addClicked)` is the only event you must wire — sail intentionally does **not** ship a SetupIntent UI (providers differ too much; consumer flows them through Stripe Elements / Apple Pay / Google Pay / etc.). Listen for the event and route to your own SetupIntent screen.
 

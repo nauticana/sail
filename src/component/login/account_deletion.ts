@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, input, linkedSignal, signal,
+  ChangeDetectionStrategy, Component, ElementRef, ViewEncapsulation, computed, inject, input, linkedSignal, signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -7,10 +7,15 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
+import { FieldError } from '../form/field_error';
 import { BaseAsync } from '../abstract/base_async';
 import { BaseAuthService } from '../../service/auth.service';
 import { SAIL_GUI_CONFIG, SailGuiConfig, DEFAULT_CONFIG } from '../../config';
 import { ReauthCredentials } from '../../model/auth';
+import { maxCodePoints, submittable } from '../../util/forms';
+
+// keel's user.MaxHistoryReason.
+const MAX_REASON = 80;
 
 /**
  * AccountDeletionComponent — App Store / Play Store compliance surface.
@@ -28,6 +33,7 @@ import { ReauthCredentials } from '../../model/auth';
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -36,6 +42,7 @@ import { ReauthCredentials } from '../../model/auth';
   ],
 })
 export class AccountDeletionComponent extends BaseAsync {
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   private readonly auth = inject(BaseAuthService);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
@@ -52,7 +59,7 @@ export class AccountDeletionComponent extends BaseAsync {
   readonly form = this.fb.nonNullable.group({
     confirm:    ['', Validators.required],
     credential: ['', Validators.required],
-    reason:     [''],
+    reason:     ['', maxCodePoints(MAX_REASON)],
   });
 
   private readonly confirmValue = toSignal(this.form.controls.confirm.valueChanges, { initialValue: '' });
@@ -78,7 +85,7 @@ export class AccountDeletionComponent extends BaseAsync {
   }
 
   onDelete() {
-    if (!this.canSubmit()) return;
+    if (!this.canSubmit() || !submittable(this.form, this.host)) return;
     const credential = this.form.controls.credential.value;
     const reauth: ReauthCredentials = this.method() === 'code' ? { reauthCode: credential } : { password: credential };
     const reason = this.form.controls.reason.value.trim() || undefined;

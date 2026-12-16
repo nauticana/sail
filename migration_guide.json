@@ -9,6 +9,16 @@
  },
  "migrations": [
   {
+   "version": "v1.2.16",
+   "title": "Payment method removal, human check timeout and profile retry",
+   "tags": [
+    "behavioral",
+    "additive"
+   ],
+   "summary": "Removing a saved payment method asks first and card brands show as names; fetchToken() is time-limited; unreadable images, long deletion reasons and failed profile loads are handled.",
+   "body_markdown": "### Behavioral\n\n- `<sail-user-payment-methods>` asks before removing a method; `[confirmRemove]=\"false\"` restores immediate removal. Card brands show as names (\"Visa\") instead of provider codes.\n- `HumanChallengeComponent.fetchToken()` rejects with rxjs `TimeoutError` after `tokenTimeoutMs` (default 15000). A provider script that has not loaded by then emits `(failed)` and turns `awaitsToken()` false; `fetchToken()` rejects at once while it is overdue, and a widget that arrives late still renders and turns `awaitsToken()` true. Drop any wrapper that bounds it.\n- `<sail-document-upload>` drops an image the browser cannot display and shows `unreadableLabel`.\n- `<sail-account-deletion>` refuses a reason over 80 Unicode code points, keel's limit, before any request.\n- `<sail-profile-editor>` offers \"Try again\" after a failed load, keeps fields edited before the profile arrives, and disables Save until it does. \"Email updated.\" and \"Phone updated.\" now show; they and the code-sent notice are `div.auth-success` under the section heading.\n\n### Additive\n\n- `UserPaymentMethodsComponent`: `confirmRemove`, `confirmRemoveTitle`, `confirmRemoveAction`, `brandNames`, `nameOf(method)`.\n- `HumanChallengeComponent.tokenTimeoutMs`, `DocumentUploadComponent.unreadableLabel`, `ProfileEditorComponent.load()` and `.loaded`.\n- `maxCodePoints(max)`: a form validator that counts Unicode code points and reports `maxlength`."
+  },
+  {
    "version": "v1.2.15",
    "title": "Restartable poll and API key expiry warning",
    "tags": [

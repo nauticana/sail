@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnInit, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, WritableSignal, inject, input, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable } from 'rxjs';
+import { errorDetail } from '../../util/errors';
 import { submittable } from '../../util/forms';
 import { FieldError } from '../form/field_error';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -6,7 +9,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { BaseAuthService } from '../../service/auth.service';
-import { UserProfile } from '../../model/auth';
 
 // Self-service profile editor: name/locale save immediately; email and phone
 // change are verify-before-apply (code to the new value). Phone change is shown
@@ -23,11 +25,14 @@ export class ProfileEditorComponent implements OnInit {
   private readonly phoneSection = viewChild<ElementRef<HTMLElement>>('phoneSection');
   private readonly auth = inject(BaseAuthService);
   private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
 
   // Set by the host once its backend wires an SMS provider for phone codes.
   readonly phoneChangeEnabled = input(false);
 
   readonly loading = signal(false);
+  /** False until the profile arrives; nothing is saved or reported "Not set" before that. */
+  readonly loaded = signal(false);
   readonly profileMsg = signal('');
   readonly profileErr = signal('');
   readonly email = signal('');
@@ -52,93 +57,102 @@ export class ProfileEditorComponent implements OnInit {
   readonly phoneCode = new FormControl('', [Validators.required]);
 
   ngOnInit(): void {
-    this.auth.getProfile().subscribe({
-      next: (p: UserProfile) => {
-        this.profileForm.patchValue({ firstName: p.firstName, lastName: p.lastName, locale: p.language });
+    this.load();
+  }
+
+  /** Loads the profile, keeping any field the user already edited. */
+  load(): void {
+    this.profileErr.set('');
+    this.auth.getProfile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (p) => {
+        const { firstName, lastName, locale } = this.profileForm.controls;
+        if (firstName.pristine) firstName.setValue(p.firstName);
+        if (lastName.pristine) lastName.setValue(p.lastName);
+        if (locale.pristine) locale.setValue(p.language);
         this.email.set(p.email ?? '');
         this.phone.set(p.phoneNumber ?? '');
+        this.loaded.set(true);
       },
       error: () => this.profileErr.set('Could not load your profile.'),
     });
   }
 
   saveProfile(): void {
-    if (!submittable(this.profileForm, this.profileSection()?.nativeElement)) return;
+    if (!this.loaded() || !submittable(this.profileForm, this.profileSection()?.nativeElement)) return;
     const v = this.profileForm.getRawValue();
-    this.loading.set(true);
     this.profileMsg.set('');
-    this.profileErr.set('');
-    this.auth.updateProfile(v.firstName!, v.lastName ?? '', v.locale ?? '').subscribe({
-      next: () => { this.loading.set(false); this.profileMsg.set('Profile saved.'); },
-      error: (e) => { this.loading.set(false); this.profileErr.set(this.msg(e, 'Could not save profile.')); },
-    });
+    this.send(this.auth.updateProfile(v.firstName!, v.lastName ?? '', v.locale ?? ''), this.profileErr,
+      'Could not save profile.', () => this.profileMsg.set('Profile saved.'));
   }
 
   startEmailChange(): void {
-    this.emailPhase.set('enter');
     this.emailMsg.set('');
-    this.emailErr.set('');
+    this.emailPhase.set('enter');
   }
 
   cancelEmailChange(): void {
     this.emailPhase.set('idle');
+    this.emailMsg.set('');
+    this.emailErr.set('');
     this.newEmail.reset();
     this.emailCode.reset();
   }
 
   sendEmailCode(): void {
     if (!submittable(this.newEmail, this.emailSection()?.nativeElement)) return;
-    this.loading.set(true);
-    this.emailErr.set('');
-    this.auth.requestEmailChange(this.newEmail.value!).subscribe({
-      next: () => { this.loading.set(false); this.emailPhase.set('code'); this.emailMsg.set('We sent a code to your new email.'); },
-      error: (e) => { this.loading.set(false); this.emailErr.set(this.msg(e, 'Could not send a code.')); },
+    this.send(this.auth.requestEmailChange(this.newEmail.value!), this.emailErr, 'Could not send a code.', () => {
+      this.emailPhase.set('code');
+      this.emailMsg.set('We sent a code to your new email.');
     });
   }
 
   confirmEmailChange(): void {
     if (!submittable(this.emailCode, this.emailSection()?.nativeElement)) return;
-    this.loading.set(true);
-    this.emailErr.set('');
-    this.auth.confirmEmailChange(this.newEmail.value!, Number(this.emailCode.value)).subscribe({
-      next: () => { this.loading.set(false); this.email.set(this.newEmail.value!); this.cancelEmailChange(); this.emailMsg.set('Email updated.'); },
-      error: (e) => { this.loading.set(false); this.emailErr.set(this.msg(e, 'Invalid or expired code.')); },
+    const email = this.newEmail.value!;
+    this.send(this.auth.confirmEmailChange(email, Number(this.emailCode.value)), this.emailErr, 'Invalid or expired code.', () => {
+      this.email.set(email);
+      this.cancelEmailChange();
+      this.emailMsg.set('Email updated.');
     });
   }
 
   startPhoneChange(): void {
-    this.phonePhase.set('enter');
     this.phoneMsg.set('');
-    this.phoneErr.set('');
+    this.phonePhase.set('enter');
   }
 
   cancelPhoneChange(): void {
     this.phonePhase.set('idle');
+    this.phoneMsg.set('');
+    this.phoneErr.set('');
     this.newPhone.reset();
     this.phoneCode.reset();
   }
 
   sendPhoneCode(): void {
     if (!submittable(this.newPhone, this.phoneSection()?.nativeElement)) return;
-    this.loading.set(true);
-    this.phoneErr.set('');
-    this.auth.requestPhoneChange(this.newPhone.value!).subscribe({
-      next: () => { this.loading.set(false); this.phonePhase.set('code'); this.phoneMsg.set('We sent a code to your new number.'); },
-      error: (e) => { this.loading.set(false); this.phoneErr.set(this.msg(e, 'Could not send a code.')); },
+    this.send(this.auth.requestPhoneChange(this.newPhone.value!), this.phoneErr, 'Could not send a code.', () => {
+      this.phonePhase.set('code');
+      this.phoneMsg.set('We sent a code to your new number.');
     });
   }
 
   confirmPhoneChange(): void {
     if (!submittable(this.phoneCode, this.phoneSection()?.nativeElement)) return;
-    this.loading.set(true);
-    this.phoneErr.set('');
-    this.auth.confirmPhoneChange(this.newPhone.value!, Number(this.phoneCode.value)).subscribe({
-      next: () => { this.loading.set(false); this.phone.set(this.newPhone.value!); this.cancelPhoneChange(); this.phoneMsg.set('Phone updated.'); },
-      error: (e) => { this.loading.set(false); this.phoneErr.set(this.msg(e, 'Invalid or expired code.')); },
+    const phone = this.newPhone.value!;
+    this.send(this.auth.confirmPhoneChange(phone, Number(this.phoneCode.value)), this.phoneErr, 'Invalid or expired code.', () => {
+      this.phone.set(phone);
+      this.cancelPhoneChange();
+      this.phoneMsg.set('Phone updated.');
     });
   }
 
-  private msg(e: { error?: { detail?: string; message?: string } }, fallback: string): string {
-    return e?.error?.detail || e?.error?.message || fallback;
+  private send(request: Observable<unknown>, error: WritableSignal<string>, fallback: string, done: () => void): void {
+    this.loading.set(true);
+    error.set('');
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => { this.loading.set(false); done(); },
+      error: (e) => { this.loading.set(false); error.set(errorDetail(e, fallback)); },
+    });
   }
 }
