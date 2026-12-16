@@ -9,6 +9,15 @@
  },
  "migrations": [
   {
+   "version": "v1.2.17",
+   "title": "Angular 22.3 peer dependencies",
+   "tags": [
+    "breaking"
+   ],
+   "summary": "The Angular peer dependencies require ^22.3.3 (cdk and material ^22.3.4) and rxjs ~7.8.2, the versions sail is built and checked with.",
+   "body_markdown": "### Breaking\n\n- `@angular/core`, `common`, `forms`, `router` and `platform-browser` peers are `^22.3.3`; `@angular/cdk` and `material` are `^22.3.4`. All were `^22.2.0`.\n- The `rxjs` peer is `~7.8.2` (was `~7.8.0`).\n\nNo sail API changes. TypeScript stays `~6.0.3`: Angular 22.3 accepts `>=6.0 <6.1`.\n\n### Steps\n\n1. Update Angular, Material and rxjs together with sail: `ng update @angular/core @angular/cli @angular/material`, then `npm install @nauticana/sail@1.2.17 rxjs@~7.8.2`.\n2. If npm reports `ERESOLVE` against the previously installed Angular, delete `node_modules` and `package-lock.json`, run `npm install`, and review the lockfile diff. Do not use `--force` or `--legacy-peer-deps`."
+  },
+  {
    "version": "v1.2.16",
    "title": "Payment method removal, human check timeout and profile retry",
    "tags": [
